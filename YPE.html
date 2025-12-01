@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>출결 체크 앱</title>
+<style>
+  body { font-family: Arial; margin: 20px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { border: 1px solid #ccc; padding: 6px; text-align: center; }
+  select { width: 100%; }
+  .btn { margin-top: 15px; padding: 10px; cursor: pointer; }
+  .summary { margin-top: 20px; }
+</style>
+</head>
+<body>
+
+<h2>📘 우리반 출결 체크</h2>
+
+<label>날짜 선택:</label>
+<input type="date" id="datePicker" onchange="updatePeriods()">
+
+<label>교시 선택:</label>
+<select id="periodSelect"></select>
+
+<table id="attendanceTable">
+<thead>
+  <tr><th>번호</th><th>이름</th><th>출결 선택</th></tr>
+</thead>
+<tbody></tbody>
+</table>
+
+<button class="btn" onclick="saveData()">저장</button>
+<button class="btn" onclick="showWeeklySummary()">주간 통계 보기</button>
+
+<div id="summary" class="summary"></div>
+
+<script>
+const students = Array.from({length: 15}, (_,i)=> `학생${i+1}`);
+const types = [
+  { code: "A", name: "결석" },
+  { code: "L", name: "지각" },
+  { code: "E", name: "조퇴" },
+  { code: "C", name: "결과" }
+];
+const reasons = [
+  { code: "U", name: "미인정" },
+  { code: "S", name: "질병" },
+  { code: "I", name: "인정" }
+];
+
+const tbody = document.querySelector("#attendanceTable tbody");
+students.forEach((name,i)=>{
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td>${i+1}</td>
+    <td>${name}</td>
+    <td>
+      <select id="s${i}">
+        <option value="">출결 선택</option>
+        ${types.map(t=>reasons.map(r=>`<option value="${t.code}-${r.code}">${t.name}(${r.name})</option>`)).join('')}
+      </select>
+    </td>
+  `;
+  tbody.appendChild(tr);
+});
+
+// 요일별 교시 제한
+function updatePeriods() {
+  const date = new Date(document.getElementById("datePicker").value);
+  if (!date) return;
+  const day = date.getDay();
+  const periodSelect = document.getElementById("periodSelect");
+  periodSelect.innerHTML = "";
+  
+  const maxPeriod = (day === 1 || day === 2 || day === 3) ? 6 : 7; // 월(1),화(2),수(3)
+  for(let i=1;i<=maxPeriod;i++){
+    periodSelect.innerHTML += `<option value="${i}">${i}교시</option>`;
+  }
+}
+
+// 저장
+function saveData() {
+  const date = document.getElementById("datePicker").value;
+  const period = document.getElementById("periodSelect").value;
+  if (!date || !period) return alert("날짜와 교시를 선택하세요!");
+
+  const key = "attendanceData";
+  let data = JSON.parse(localStorage.getItem(key) || "{}");
+  data[`${date}_${period}`] = students.map((_,i)=>document.getElementById("s"+i).value);
+  localStorage.setItem(key, JSON.stringify(data));
+  alert("저장 완료!");
+}
+
+// 주간 통계
+function showWeeklySummary() {
+  const key = "attendanceData";
+  const data = JSON.parse(localStorage.getItem(key) || "{}");
+  const summaryDiv = document.getElementById("summary");
+  summaryDiv.innerHTML = "";
+
+  let stats = students.map(()=>({A:0, L:0, E:0, C:0}));
+
+  Object.values(data).forEach(arr=>{
+    arr.forEach((val,i)=>{
+      if(!val) return;
+      const type = val.split("-")[0];
+      stats[i][type]++;
+    });
+  });
+
+  let html = "<h3>📊 주간 출결 현황</h3><table><tr><th>학생</th><th>결석</th><th>지각</th><th>조퇴</th><th>결과</th></tr>";
+  stats.forEach((st,i)=>{
+    html += `<tr><td>${students[i]}</td><td>${st.A}</td><td>${st.L}</td><td>${st.E}</td><td>${st.C}</td></tr>`;
+  });
+  html += "</table>";
+  summaryDiv.innerHTML = html;
+}
+</script>
+
+</body>
+</html>
